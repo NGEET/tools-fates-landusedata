@@ -352,7 +352,6 @@ def fit_piecewise_harvest_rates(
     sectot,
     grid,
     ages,
-    year_index,
     n_age_max,
     fit_fallback=DEFAULT_FIT_FALLBACK,
 ):
@@ -494,7 +493,6 @@ def run_workflow(
         sectot_at_year,
         prepared["grid"],
         prepared["ages"],
-        year_index,
         n_age_max,
     )
     fout = build_steady_state_output(
