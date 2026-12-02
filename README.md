@@ -61,6 +61,7 @@ ESMF_RegridWeightGen --source name_of_file_with_source_resolution --destination 
 ```
 As the LUH2 data are very highly resolved, the ESMF might not be able to regrid directly to the spectral element resolution from the LUH2 datasets, hence the source resolution here, might need to be on some regular grid that is fairly close to the spectral element grid resolution (this code version was tested using an 0.9x1.25 degree resolution into ne30 spectral element grid).
 
+<!-- docs:installation-start -->
 ## Installation
 
 ### Dependencies
@@ -87,6 +88,7 @@ To install the tool in a new environment:
 conda create -n <new-env-name> ngeetropics::tools-fates-landusedata
 ```
 
+<!-- docs:installation-end -->
 ## Usage
 
 This tool is meant to be utilized from the command line.  The top level call for the command line with help is shown below:
