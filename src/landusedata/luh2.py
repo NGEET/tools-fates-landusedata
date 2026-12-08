@@ -9,7 +9,7 @@ from landusedata.utils import (
     ImportRegridTarget,
     COMMON_CAP_THRESHOLD,
 )
-from landusedata.utils import SetMaskRegridTarget, DefineStaticMask
+from landusedata.utils import DefineStaticMask
 
 
 # Add version checking here in case environment.yml not used
@@ -33,16 +33,8 @@ def main(args):
     # Define static luh2 ice/water mask
     mask_icwtr = DefineStaticMask(ds_luh2_static)
 
-    # Mask all LUH2 input data using the ice/water fraction for the LUH2 static data
-    ds_luh2_static["mask"] = mask_icwtr
-    for dataset in ds_luh2:
-        dataset["mask"] = mask_icwtr
-
     # Import and prep the regrid target surface dataset
     ds_regrid_target = ImportRegridTarget(args.regrid_target_file)
-
-    # Mask the regrid target
-    ds_regrid_target = SetMaskRegridTarget(ds_regrid_target)
 
     # Create an output dataset to contain individually regridded landuse percent datasets
     ds_output = xr.Dataset()

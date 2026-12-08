@@ -154,7 +154,7 @@ class BuildRegridder:
 
 
 def GenerateRegridder(ds_to_regrid, ds_regrid_target, regridder_weights_file,
-                      regrid_reuse, regrid_method="conservative", se_grid_file=None,
+                      regrid_reuse, se_grid_file=None,
                       src_mask=None):
 
     # This is a little confusing, but some things to help clear it up
@@ -173,8 +173,6 @@ def GenerateRegridder(ds_to_regrid, ds_regrid_target, regridder_weights_file,
     # then we need to use a file that defines the grid cell corners too. This
     # is the mesh or scrip file.
     
-    print("\nDefining regridder, method: ", regrid_method)
-
     # This checks to make sure that if we have a non equal angle grid
     # that we must have a mesh/script file
     if se_grid_file is None and 'lat' not in ds_regrid_target.dims:
@@ -183,8 +181,6 @@ def GenerateRegridder(ds_to_regrid, ds_regrid_target, regridder_weights_file,
             "or unstructured grid. Provide --se_grid_file with a SCRIP or ESMF mesh "
             "file describing the target grid."
         )
-
-
 
     ds_to_regrid = ds_to_regrid.sortby('lat')
 
