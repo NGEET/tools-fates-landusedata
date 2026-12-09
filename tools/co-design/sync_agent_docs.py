@@ -1,18 +1,29 @@
 #!/usr/bin/env python3
-"""Regenerate the design-doc indexes in CLAUDE.md and docs/explanation/index.md.
+"""Keep generated agent-doc content in sync with repo state.
 
-Scans the repo for `DESIGN.md` files and `docs/explanation/design/*.md` files, reads each
-one's YAML frontmatter, and rewrites the generated sections of:
-  - CLAUDE.md, between `<!-- design-index:start -->` / `<!-- design-index:end -->`
-  - docs/explanation/index.md, between
-    `<!-- design-toctree:start -->` / `<!-- design-toctree:end -->`
+Two independent jobs, run together because both are "regenerate derived content from
+whatever's on disk":
+
+1. Design-doc index. Scans the repo for `DESIGN.md` files and
+   `docs/explanation/design/*.md` files, reads each one's YAML frontmatter, and rewrites the
+   generated sections of:
+     - AGENTS.md, between `<!-- design-index:start -->` / `<!-- design-index:end -->`
+     - docs/explanation/index.md, between
+       `<!-- design-toctree:start -->` / `<!-- design-toctree:end -->`
+
+2. Agent-instruction pointer blocks. For each known tool-specific instructions file that
+   exists in the repo (CLAUDE.md, .cursor/rules, etc.), verifies the
+   `<!-- agents-pointer:start -->` / `<!-- agents-pointer:end -->` block matches the
+   canonical text pointing back to AGENTS.md, and repairs it if it has drifted. A file with
+   no markers at all is left alone and reported as an error — see
+   docs/explanation/design/agents-md-convention.md for why this isn't auto-inserted.
 
 No third-party dependencies: frontmatter is read with a small purpose-built parser, not a
 full YAML parser, so it only needs to understand this project's design-doc schema (flat
 scalar keys; list values are not needed for the index). Run after creating, moving, or
-retiring any design doc:
+retiring any design doc, or after editing an agent-instructions file:
 
-    python .claude/skills/co-design/scripts/build_index.py
+    python tools/co-design/sync_agent_docs.py
 """
 from __future__ import annotations
 
@@ -20,16 +31,43 @@ import os
 import re
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[4]
-TEMPLATE_PATH = Path(__file__).resolve().parent.parent / "assets" / "design-doc-template.md"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+TEMPLATE_PATH = Path(__file__).resolve().parent / "design-doc-template.md"
 EXPLANATION_DESIGN_DIR = REPO_ROOT / "docs" / "explanation" / "design"
-CLAUDE_MD = REPO_ROOT / "CLAUDE.md"
+AGENTS_MD = REPO_ROOT / "AGENTS.md"
 EXPLANATION_INDEX = REPO_ROOT / "docs" / "explanation" / "index.md"
 
 INDEX_START = "<!-- design-index:start -->"
 INDEX_END = "<!-- design-index:end -->"
 TOCTREE_START = "<!-- design-toctree:start -->"
 TOCTREE_END = "<!-- design-toctree:end -->"
+
+POINTER_START = "<!-- agents-pointer:start -->"
+POINTER_END = "<!-- agents-pointer:end -->"
+POINTER_BLOCK_TEXT = (
+    "This project's operational context lives in [AGENTS.md](AGENTS.md) — read that "
+    "first. Anything below is specific to this tool and not duplicated there."
+)
+
+# Per-file override for tools with a confirmed native content-transclusion mechanism, where
+# that's strictly better than a prose instruction to go read another file. Claude Code's
+# `@path` import (code.claude.com/docs/en/memory) inlines the referenced file's content into
+# context automatically — the `@AGENTS.md` form below is its own documented example for this
+# exact use case. Files not listed here get the generic POINTER_BLOCK_TEXT.
+POINTER_BLOCK_TEXT_BY_FILE = {
+    "CLAUDE.md": "@AGENTS.md",
+}
+
+# Tool-specific instructions files this project knows how to point at AGENTS.md. A path not
+# present on disk is skipped — creating it is a human decision (adopting that tool), not
+# this script's job. See docs/explanation/design/agents-md-convention.md.
+AGENT_POINTER_FILES = [
+    "CLAUDE.md",
+    ".cursor/rules",
+    ".cursorrules",
+    ".github/copilot-instructions.md",
+    "GEMINI.md",
+]
 
 
 def find_design_docs() -> list[Path]:
@@ -76,7 +114,7 @@ def parse_frontmatter(path: Path) -> dict[str, str]:
 
 def build_table(docs: list[Path]) -> str:
     if not docs:
-        return "_No design docs yet. Run the `co-design` skill to create the first one._"
+        return "_No design docs yet. Follow the co-design workflow to create the first one._"
     rows = ["| Title | Status | Last updated | Path |", "| --- | --- | --- | --- |"]
     for path in docs:
         meta = parse_frontmatter(path)
@@ -121,12 +159,10 @@ def replace_between(text: str, start_marker: str, end_marker: str, new_body: str
     return pattern.sub(f"{start_marker}\n{new_body}\n{end_marker}", text)
 
 
-def main() -> None:
-    docs = find_design_docs()
-
-    claude_text = CLAUDE_MD.read_text()
-    claude_text = replace_between(claude_text, INDEX_START, INDEX_END, build_table(docs))
-    CLAUDE_MD.write_text(claude_text)
+def sync_design_index(docs: list[Path]) -> None:
+    agents_text = AGENTS_MD.read_text()
+    agents_text = replace_between(agents_text, INDEX_START, INDEX_END, build_table(docs))
+    AGENTS_MD.write_text(agents_text)
 
     explanation_text = EXPLANATION_INDEX.read_text()
     explanation_text = replace_between(
@@ -134,7 +170,40 @@ def main() -> None:
     )
     EXPLANATION_INDEX.write_text(explanation_text)
 
+
+def sync_pointer_blocks() -> tuple[int, int]:
+    synced = 0
+    missing_markers: list[str] = []
+    for rel_path in AGENT_POINTER_FILES:
+        path = REPO_ROOT / rel_path
+        if not path.exists():
+            continue
+        text = path.read_text()
+        if POINTER_START not in text or POINTER_END not in text:
+            missing_markers.append(rel_path)
+            continue
+        body = POINTER_BLOCK_TEXT_BY_FILE.get(rel_path, POINTER_BLOCK_TEXT)
+        new_text = replace_between(text, POINTER_START, POINTER_END, body)
+        if new_text != text:
+            path.write_text(new_text)
+        synced += 1
+    if missing_markers:
+        raise SystemExit(
+            "These agent-instructions files exist but have no "
+            f"{POINTER_START!r}/{POINTER_END!r} block: {', '.join(missing_markers)}. "
+            "Add one manually (see docs/explanation/design/agents-md-convention.md), then "
+            "re-run this script."
+        )
+    return synced, len(AGENT_POINTER_FILES)
+
+
+def main() -> None:
+    docs = find_design_docs()
+    sync_design_index(docs)
     print(f"Indexed {len(docs)} design doc(s).")
+
+    synced, _ = sync_pointer_blocks()
+    print(f"Checked {synced} agent-instructions file(s) for an AGENTS.md pointer block.")
 
 
 if __name__ == "__main__":
