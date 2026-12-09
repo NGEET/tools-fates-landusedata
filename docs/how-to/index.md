@@ -6,4 +6,5 @@ Task-oriented guides for getting a specific job done with this tool.
 :maxdepth: 1
 
 installation
+co-design
 ```
