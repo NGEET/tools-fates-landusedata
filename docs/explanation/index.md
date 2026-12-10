@@ -18,5 +18,6 @@ python tools/co-design/sync_agent_docs.py
 ```{toctree}
 :maxdepth: 1
 agents-md-convention
+when-to-propose-documentation
 ```
 <!-- design-toctree:end -->

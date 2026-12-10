@@ -11,6 +11,33 @@ Do not write the whole document solo and hand it over for approval. This is a *c
 workflow: work through each section with the human, asking rather than assuming, especially
 for Context/Goals/Non-goals and the options considered.
 
+## When to propose this workflow
+
+A change is design-worthy — worth asking the developer about, even if they didn't request
+it — if it does any of the following:
+
+- Introduces or removes a dependency.
+- Changes a public API, CLI flag, file format, or other compatibility surface.
+- Picks between two or more real alternatives with genuine tradeoffs.
+- Introduces a new architectural component or changes how data flows through the system.
+- Affects correctness, performance, or security in a way future maintainers need the "why" for.
+- Establishes or changes a repo-wide convention.
+- The rationale wouldn't be reconstructable from the diff alone.
+
+It's routine — proceed without asking, without touching documentation — if it's a bug fix
+restoring documented/intended behavior, a typo/formatting/comment-only change, a refactor with
+no behavior change and no new rationale, a test added for existing behavior, or a dependency
+patch bump with no API impact.
+
+When a change is design-worthy, propose a specific weight rather than assuming "yes" always
+means the full workflow below: a new or amended design doc, a lighter note (e.g. in
+`AGENTS.md` or `README.md`), or explicitly offer to skip documenting it. For example:
+
+> This touches on a non-trivial decision: \<one-line reason>. Want me to write this up as a
+> design doc, just note it in AGENTS.md/README, or skip documenting it for now?
+
+Only proceed with the steps below once the developer has picked the full design-doc option.
+
 ## Steps
 
 1. **Decide placement.**
